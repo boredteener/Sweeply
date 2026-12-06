@@ -25,8 +25,8 @@ public static class Program {
 public sealed class MainWindow:Window {
     readonly Grid shell=new();readonly StackPanel nav=new();readonly DockPanel page=new();
     readonly TextBlock headline=new(),description=new(),status=new(),summary=new();
-    readonly StackPanel toolbar=new(){Orientation=Orientation.Horizontal};
-    readonly StackPanel footer=new(){Orientation=Orientation.Horizontal};
+    readonly WrapPanel toolbar=new(){Orientation=Orientation.Horizontal};
+    readonly WrapPanel footer=new(){Orientation=Orientation.Horizontal};
     readonly ComboBox drives=new(){MinWidth=105,Margin=new Thickness(4)};
     readonly DataGrid table=new();readonly ProgressBar progress=new(){Height=4,Visibility=Visibility.Collapsed};
     readonly ObservableCollection<Result> results=new();readonly List<Button> buttons=new();
@@ -60,10 +60,10 @@ public sealed class MainWindow:Window {
         nav.Children.Clear();nav.Background=B(Engine.Pref.Dark?"#202A23":"#E6EEE6");nav.Margin=new Thickness(0);
         var brand=new TextBlock{Text="Sweeply",FontSize=30,FontWeight=FontWeights.SemiBold,Foreground=Accent,Margin=new Thickness(20,22,0,0)};nav.Children.Add(brand);
         nav.Children.Add(new TextBlock{Text="VERSION 1.1  ·  FREE",FontSize=10,Foreground=Muted,Margin=new Thickness(21,0,0,19)});
-        foreach(var name in new[]{"Overview","Quick Clean","Deep Clean","Extreme Clean","Disk Analyzer","AppData Explorer","Smart Removal","Uninstaller","Leftovers","Large Files","Duplicates","Storage Migration","History","Settings"}){
+        foreach(var name in new[]{"Overview","Quick Clean","Deep Clean","Extreme Clean","Disk Analyzer","AppData Explorer","Smart Removal","Uninstaller","Leftovers","Large Files","Duplicates","Empty Folders","Storage Migration","History","Settings"}){
             var b=Btn(name,()=>{if(running==null)Show(name);});b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Margin=new Thickness(12,2,12,2);nav.Children.Add(b);
         }
-        shell.Children.Add(nav);Grid.SetColumn(page,1);shell.Children.Add(page);page.Children.Clear();page.Margin=new Thickness(24,20,24,20);
+        var scrollNav=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};shell.Children.Add(scrollNav);Grid.SetColumn(page,1);shell.Children.Add(page);page.Children.Clear();page.Margin=new Thickness(24,20,24,20);
         var top=new StackPanel();headline.FontSize=29;headline.FontWeight=FontWeights.SemiBold;headline.Foreground=Ink;description.Foreground=Muted;description.TextWrapping=TextWrapping.Wrap;description.Margin=new Thickness(0,5,0,12);
         top.Children.Add(headline);top.Children.Add(description);top.Children.Add(toolbar);top.Children.Add(progress);DockPanel.SetDock(top,Dock.Top);page.Children.Add(top);
         var bottom=new StackPanel();summary.Foreground=Accent;summary.FontWeight=FontWeights.SemiBold;summary.TextWrapping=TextWrapping.Wrap;status.Foreground=Muted;status.TextWrapping=TextWrapping.Wrap;status.Margin=new Thickness(0,5,0,5);bottom.Children.Add(summary);bottom.Children.Add(status);bottom.Children.Add(footer);DockPanel.SetDock(bottom,Dock.Bottom);page.Children.Add(bottom);
@@ -95,6 +95,7 @@ public sealed class MainWindow:Window {
             "Leftovers"=>"Review old folders without an exact installed-app match. These can belong to active apps.",
             "Large Files"=>"Find individual files at least 100 MiB; nothing selected automatically.",
             "Duplicates"=>"Match content with SHA-256. Keep at least one verified copy. Recycle or quarantine only.",
+            "Empty Folders"=>"Read-only scan for truly empty, accessible, unprotected directories. Review in Explorer.",
             "Storage Migration"=>"Relocate only through supported app settings. No automatic moving of installed programs or system folders.",
             "History"=>"View actual free-space changes and operation logs. Recycle and same-drive quarantine do not immediately free disk space.",
             "Settings"=>"Configure exclusions, dark mode, Explorer integration, quarantine and optional scheduled quick cleaning.",_=>""};
@@ -113,7 +114,8 @@ public sealed class MainWindow:Window {
                 }else if(name=="Leftovers"||name=="AppData Explorer"){Tool("Scan",()=>_=Scan(),true);}
                 else{toolbar.Children.Add(drives);Tool("Scan drive",()=>{analyzeRoot="";_=Scan();},true);}
                 Tool("Cancel",()=>running?.Cancel());
-                if(name=="Disk Analyzer"||name=="AppData Explorer"){Foot("Explore selected folder",()=>{if(table.SelectedItem is Result x&&Directory.Exists(x.Path)){analyzeRoot=x.Path;_=Scan();}});Foot("Open in Explorer",OpenSelected);Foot("Inspect with Smart Removal",SmartSelected);}
+                if(name=="Empty Folders"){Foot("Open in Explorer",OpenSelected);}
+                else if(name=="Disk Analyzer"||name=="AppData Explorer"){Foot("Explore selected folder",()=>{if(table.SelectedItem is Result x&&Directory.Exists(x.Path)){analyzeRoot=x.Path;_=Scan();}});Foot("Open in Explorer",OpenSelected);Foot("Inspect with Smart Removal",SmartSelected);}
                 else if(name=="Leftovers"){Foot("Inspect with Smart Removal",SmartSelected);Foot("Open in Explorer",OpenSelected);}
                 else{
                     Foot("Select eligible",()=>{foreach(var x in results)x.Selected=x.Actionable&&x.Risk=="Regenerable";table.Items.Refresh();Summarize();});
@@ -151,6 +153,7 @@ public sealed class MainWindow:Window {
                 "AppData Explorer"=>Engine.Analyze(root==""?Path.Combine(Engine.Home,"AppData"):root,ct,ReportProgress),
                 "Large Files"=>Engine.Analyze(drive,ct,ReportProgress,true),
                 "Duplicates"=>Engine.Duplicates(drive,ct,ReportProgress),
+                "Empty Folders"=>Engine.EmptyFolders(drive,ct,ReportProgress),
                 "Smart Removal"=>Engine.Smart(chosen,ct,ReportProgress),
                 "Leftovers"=>Engine.Leftovers(ct,ReportProgress),_=>new List<Result>()});
             Put(rows);status.Text="Scan complete. Review selected paths. Inaccessible locations and links may be omitted.";
@@ -186,6 +189,7 @@ public sealed class MainWindow:Window {
         Add("Windows Storage settings / old installations",()=>Process.Start(new ProcessStartInfo("ms-settings:storagepolicies"){UseShellExecute=true}));
         Add("Analyze component store (DISM)",()=>_=SystemTool("Dism.exe","/Online /Cleanup-Image /AnalyzeComponentStore",false));
         Add("Clean superseded components (DISM)",()=>_=SystemTool("Dism.exe","/Online /Cleanup-Image /StartComponentCleanup",true));
+        Add("Open Recycle Bin to review / empty",()=>Process.Start(new ProcessStartInfo("explorer.exe"){ArgumentList={"shell:RecycleBinFolder"},UseShellExecute=false}));
         Add("Disk Cleanup (Windows utility)",()=>Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"cleanmgr.exe")){UseShellExecute=true}));
         Add("System Protection / restore point settings",()=>Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"SystemPropertiesProtection.exe")){UseShellExecute=true}));
         Add("Turn off hibernation (also disables Fast Startup)",()=>_=SystemTool("powercfg.exe","/hibernate off",true));
