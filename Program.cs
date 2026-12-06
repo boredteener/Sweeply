@@ -101,7 +101,7 @@ public sealed class MainWindow:Window {
         switch(name){
             case "Overview":
                 foreach(var d in DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed&&d.IsReady))results.Add(Info("Drive",d.Name,$"{Engine.Format(d.AvailableFreeSpace)} free of {Engine.Format(d.TotalSize)}",d.TotalSize-d.AvailableFreeSpace));
-                Tool("Refresh",()=>Show("Overview"));Tool("Deep clean C:",()=>{Show("Deep Clean");_=Scan();},true);Tool("Explore storage",()=>{Show("Disk Analyzer");_=Scan();});break;
+                Tool("Refresh",()=>Show("Overview"));Tool("Deep clean C:",()=>{drives.SelectedItem=Engine.SystemDrive;Show("Deep Clean");_=Scan();},true);Tool("Explore storage",()=>{Show("Disk Analyzer");_=Scan();});break;
             case "Settings":Settings();break;
             case "History":History();break;
             case "Storage Migration":Migration();break;
@@ -119,7 +119,7 @@ public sealed class MainWindow:Window {
                     Foot("Select eligible",()=>{foreach(var x in results)x.Selected=x.Actionable&&x.Risk=="Regenerable";table.Items.Refresh();Summarize();});
                     Foot("Clear selection",()=>{foreach(var x in results)x.Selected=false;table.Items.Refresh();Summarize();});
                     Foot("Recycle",()=>_=Remove("Recycle"),true);Foot("Quarantine",()=>_=Remove("Quarantine"));if(name.EndsWith("Clean"))Foot("Delete caches",()=>_=Remove("Permanent"));
-                    if(name=="Extreme Clean"){Tool("Windows tools",WindowsTools);}
+                    if(name=="Extreme Clean"){Tool("Windows tools",WindowsTools);Tool("Find large files",()=>{Show("Large Files");_=Scan();});}
                 }break;
         }
         Summarize();
@@ -222,7 +222,7 @@ public sealed class MainWindow:Window {
         Tool("Add exclusion",()=>{var d=new OpenFolderDialog();if(d.ShowDialog()==true){Engine.Pref.Exclusions.Add(d.FolderName);Engine.Save();Show("Settings");}});
         Tool("Clear exclusions",()=>{if(MessageBox.Show("Clear all custom exclusions?","Settings",MessageBoxButton.YesNo)==MessageBoxResult.Yes){Engine.Pref.Exclusions.Clear();Engine.Save();Show("Settings");}});
         Tool("Quarantine folder",()=>{var d=new OpenFolderDialog();if(d.ShowDialog()==true){var p=d.FolderName;if(!Engine.SafeChain(p)||Engine.IsProtected(p)||Directory.EnumerateFileSystemEntries(p).Any()||Engine.Full(p)==Engine.Full(Engine.Home))throw new IOException("Choose a new, empty, unprotected folder.");Engine.Pref.Quarantine=p;Engine.Save();Show("Settings");}});
-        Tool("Toggle theme",()=>{Engine.Pref.Dark=!Engine.Pref.Dark;Engine.Save();Build();});
+        Tool("Toggle theme",()=>{Engine.Pref.Dark=!Engine.Pref.Dark;Engine.Save();Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true});Close();});
         Foot("Install Explorer menu",()=>ExplorerMenu(true));Foot("Remove menu",()=>ExplorerMenu(false));Foot("Schedule",()=>Schedule(true));Foot("Unschedule",()=>Schedule(false));
         Foot("Run as admin",()=>{if(MessageBox.Show("Restart Sweeply with administrator permissions?","Sweeply",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;Process.Start(new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=true,Verb="runas"});Close();});
     }
