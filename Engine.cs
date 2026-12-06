@@ -186,6 +186,17 @@ public static class Engine {
         if(!large)foreach(var g in groups)result.Add(new(){Path=g.Key,Category="Storage",Bytes=g.Value.bytes,Allocated=g.Value.alloc,Evidence="Unique accessible file identities; logical size",Risk="Analysis only"});
         progress($"{n:N0} unique files · {skips:N0} inaccessible / links skipped");return result.OrderByDescending(x=>x.Bytes).ToList();
     }
+    public static List<Result> EmptyFolders(string root,CancellationToken ct,Action<string> progress){
+        var output=new List<Result>();var pending=new Stack<string>();pending.Push(root);int count=0;
+        while(pending.Count>0){
+            ct.ThrowIfCancellationRequested();var dir=pending.Pop();
+            if(!SafeChain(dir)||(!dir.Equals(root,StringComparison.OrdinalIgnoreCase)&&IsProtected(dir)))continue;
+            string[] paths;try{paths=Directory.GetFileSystemEntries(dir);}catch{continue;}
+            if(++count%1000==0)progress($"{count:N0} directories checked");
+            if(paths.Length==0&&!IsProtected(dir))output.Add(new(){Path=dir,Category="Empty folder",Risk="Review only",Evidence="No directory entries at scan time"});
+            foreach(var child in paths){try{var a=File.GetAttributes(child);if((a&FileAttributes.Directory)!=0&&(a&FileAttributes.ReparsePoint)==0)pending.Push(child);}catch{}}
+        }return output;
+    }
     public static List<Result> Duplicates(string root,CancellationToken ct,Action<string> progress){
         var seen=new HashSet<string>();var groups=new Dictionary<long,List<Entry>>();
         foreach(var f in Walk(root,ct)){
