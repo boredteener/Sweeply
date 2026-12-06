@@ -12,7 +12,7 @@ Open [Releases](https://github.com/boredteener/Sweeply/releases). When the Windo
 - Drive analyzer and AppData explorer: drill down through accessible files by logical size, excluding reparse points and duplicate file identities.
 - Smart Removal: select or drop a file/folder; review exact-name candidates across fixed drives, common app-data roots and registry installation records. No candidates are automatically selected. Association is not proof of ownership. Arbitrary files do not have a universal Windows dependency index.
 - Installed applications: launch registered uninstallers, then inspect leftover candidates.
-- Large files and SHA-256 duplicate review.
+- Large files, read-only empty-folder finder and SHA-256 duplicate review.
 - Recycle Bin or same-volume quarantine for manually reviewed files. Permanent deletion is restricted to known cache rules. Restore eligible quarantined files from History.
 - Exclusions, light/dark theme, drive-space history, launch-time storage growth alerts, opt-in daily quick clean.
 - Storage migration guidance using supported application settings (not automatic relocation).
@@ -22,7 +22,7 @@ Open [Releases](https://github.com/boredteener/Sweeply/releases). When the Windo
 
 Close affected apps before cleaning. Start with a read-only scan and use disposable test files for Smart Removal. Back up personal data. Protected locations, exclusions, reparse points, hard-linked files, changed files and inaccessible files are skipped. Windows system servicing is handled by official tools, never by deleting WinSxS manually. File associations and orphan candidates are heuristic; review each path. No registry cleaning. Recycle/quarantine on the same drive may reclaim no free space until files are permanently removed. The history reports observed free-space differences, which can also reflect other running applications. Estimates are not guarantees.
 
-Not implemented: automatic app-data migration, complete dependency/registry/service/shortcut/launcher-manifest tracing, an empty-folder finder, live storage monitoring while closed, folder-wide removal of empty directories, native Windows 11 top-level shell extension, and comprehensive Windows UI and deletion stress testing. Windows update and old installation cleanup, restore points and recycle-bin emptying are delegated to Windows utilities. Smart Removal lists individual files rather than automatically removing an entire folder. A standard user scan cannot see all system files.
+Not implemented: automatic app-data migration, complete dependency/registry/service/shortcut/launcher-manifest tracing, live storage monitoring while closed, folder-wide removal of empty directories, native Windows 11 top-level shell extension, and comprehensive Windows UI and deletion stress testing. Windows update and old installation cleanup, restore points and recycle-bin emptying are delegated to Windows utilities. Smart Removal lists individual files rather than automatically removing an entire folder. A standard user scan cannot see all system files.
 
 ## Build
 
