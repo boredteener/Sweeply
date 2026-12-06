@@ -76,7 +76,7 @@ public static class Engine {
             }
             foreach(var x in ProtectedRoots()) if(Within(p,x)){
                 if(rule&&x==Win&&Within(p,Path.Combine(Win,"Temp")))continue;
-                if(rule&&x==Path.Combine(Local,"Microsoft")&&Within(p,Path.Combine(Local,"Microsoft","Windows","INetCache")))continue;
+                if(rule&&x==Path.Combine(Local,"Microsoft")&&(Within(p,Path.Combine(Local,"Microsoft","Windows","WER","ReportArchive"))||Within(p,Path.Combine(Local,"Microsoft","Edge","User Data"))))continue;
                 return true;
             }
             return false;
@@ -84,7 +84,7 @@ public static class Engine {
     }
     public static bool SafeChain(string p){
         try{
-            var full=Path.GetFullPath(p); if(full.StartsWith(@"\\")||full.Contains(':',2))return false;
+            var full=Path.GetFullPath(p); if(full.StartsWith(@"\\")||full.IndexOf(':',2)>=0)return false;
             for(string? current=full;current!=null;current=Path.GetDirectoryName(current)){
                 var a=File.GetAttributes(current);if((a&FileAttributes.ReparsePoint)!=0)return false;
                 if(current==Path.GetPathRoot(current))break;
@@ -219,7 +219,7 @@ public static class Engine {
     static string Normalize(string s)=>new(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
     public static List<Result> Smart(string target,CancellationToken ct,Action<string> progress){
         var list=new List<Result>();var seen=new HashSet<string>();target=Path.GetFullPath(target);
-        if(!SafeChain(target)||Full(target)==Full(Path.GetPathRoot(target)!))throw new InvalidOperationException("Choose a specific existing file or application folder, not a drive root or link.");
+        if(!SafeChain(target)||Full(target)==Full(Path.GetPathRoot(target)!)||new[]{Home,Local,Roam,Common,Path.Combine(Home,"AppData"),Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),Path.Combine(Home,"Desktop"),Path.Combine(Home,"Downloads"),Path.Combine(Home,"Saved Games")}.Any(x=>!string.IsNullOrWhiteSpace(x)&&Full(x).Equals(Full(target),StringComparison.OrdinalIgnoreCase)))throw new InvalidOperationException("Choose a specific existing file or application folder, not a drive root or link.");
         var name=Directory.Exists(target)?Path.GetFileName(Full(target)):Path.GetFileNameWithoutExtension(target);
         var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase){Normalize(name)};
         if(File.Exists(target)&&Path.GetExtension(target).Equals(".exe",StringComparison.OrdinalIgnoreCase)){
@@ -274,6 +274,7 @@ public static class Engine {
             try{
                 bool known=rules.Any(rule=>Eligible(f,rule)&&(!scheduled||rule.Quick));
                 if((scheduled&&!known)||IsProtected(f.Path,known)||!SafeChain(f.Path)||Inspect(f.Path)!=f||f.Links!=1||!unique.Add(f.Identity)||blocked.Contains(r.Evidence))throw new IOException("Protected, changed, shared, duplicate group without retained copy, or no longer eligible.");
+                if(mode=="Permanent"&&!known)throw new IOException("Permanent deletion is limited to known cache rules; use Recycle or Quarantine for other files.");
                 if(mode=="Recycle"){
                     FileSystem.DeleteFile(f.Path,UIOption.OnlyErrorDialogs,RecycleOption.SendToRecycleBin,UICancelOption.ThrowException);
                 }else if(mode=="Quarantine"){
