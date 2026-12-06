@@ -1,0 +1,60 @@
+name: Windows build and release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '**.cs'
+      - '**.csproj'
+      - 'app.manifest'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: write
+concurrency:
+  group: sweeply-windows
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build and publish
+        shell: pwsh
+        run: |
+          dotnet publish Sweeply.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Windows safety smoke tests
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$pwd/publish/Sweeply.exe" -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$env:TEMP/Sweeply-self-test-error.txt" -ErrorAction SilentlyContinue
+            exit 1
+          }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item publish/Sweeply.exe dist/Sweeply-1.1-win-x64.exe
+          Copy-Item README.md publish/README.md
+          Compress-Archive -Path publish/* -DestinationPath dist/Sweeply-1.1-win-x64.zip -Force
+          Get-ChildItem dist/*.exe,dist/*.zip | ForEach-Object { "$( (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() )  $($_.Name)" } | Set-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sweeply-1.1-windows
+          path: dist/*
+      - name: Publish testing release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.1 *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create v1.1 --target "${{ github.sha }}" --title "Sweeply 1.1" --prerelease --notes "Portable Windows x64 preview. Automated smoke tests passed; review files before cleaning. Not yet validated on a personal Windows PC." dist/Sweeply-1.1-win-x64.exe dist/Sweeply-1.1-win-x64.zip dist/SHA256SUMS.txt
+          } else {
+            gh release upload v1.1 dist/Sweeply-1.1-win-x64.exe dist/Sweeply-1.1-win-x64.zip dist/SHA256SUMS.txt --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
